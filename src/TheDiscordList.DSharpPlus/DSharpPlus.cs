@@ -83,7 +83,7 @@ public sealed partial class TdlAutoposter
     private Task OnReady(DiscordClient sender, ReadyEventArgs args)
     {
         Shards.SetStatus(sender.ShardId, TdlShard.Ready);
-        _ = StartFromAsync(sender);
+        _ = StartAsync(async () => sender.CurrentApplication?.Id ?? (await sender.GetCurrentApplicationAsync().ConfigureAwait(false)).Id);
         OnShardTransition();
         return Task.CompletedTask;
     }
@@ -109,19 +109,6 @@ public sealed partial class TdlAutoposter
     {
         OnGuildsChanged();
         return Task.CompletedTask;
-    }
-
-    private async Task StartFromAsync(DiscordClient shard)
-    {
-        try
-        {
-            var botId = BotId ?? shard.CurrentApplication?.Id ?? (await shard.GetCurrentApplicationAsync().ConfigureAwait(false)).Id;
-            Start(botId);
-        }
-        catch (Exception exception)
-        {
-            WarnOnce("bot-id", $"Could not read the application id ({exception.Message}). Set TdlOptions.BotId.");
-        }
     }
 }
 
