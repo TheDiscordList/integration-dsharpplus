@@ -47,8 +47,8 @@ Surrounding whitespace and a pasted `Bearer ` prefix are stripped.
 **Call `AddTheDiscordList` before `ConnectAsync()` / `StartAsync()`.** DSharpPlus
 exposes no connection state, so the first `Ready` is what starts the publishers
 and every shard's status is tracked from its gateway events. With a missing
-token it warns once and returns an inert poster — a forgotten environment
-variable never takes down a deploy.
+token, or one with whitespace or non-ASCII characters inside, it warns once and
+returns an inert poster — a bad environment variable never takes down a deploy.
 
 ## Sharding
 
