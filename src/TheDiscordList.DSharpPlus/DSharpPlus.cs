@@ -18,7 +18,7 @@ public sealed partial class TdlAutoposter
     /// the first <c>Ready</c> starts the publishers. Logs go to <c>client.Logger</c>.
     /// </summary>
     /// <param name="client">The client.</param>
-    /// <param name="token">The listing's stats token. Missing or blank logs a warning and returns an inert poster.</param>
+    /// <param name="token">The listing's stats token. Missing, blank or mangled logs a warning and returns an inert poster.</param>
     /// <param name="options">Optional settings.</param>
     public TdlAutoposter(DiscordClient client, string? token, TdlOptions? options = null)
         : this(new DSharpPlusHost(client.Logger, () => [client], () => client, processPerShard: true), token, options)
@@ -50,7 +50,7 @@ public sealed partial class TdlAutoposter
     /// the first shard's <c>Ready</c> starts the publishers. Logs go to <c>client.Logger</c>.
     /// </summary>
     /// <param name="client">The client.</param>
-    /// <param name="token">The listing's stats token. Missing or blank logs a warning and returns an inert poster.</param>
+    /// <param name="token">The listing's stats token. Missing, blank or mangled logs a warning and returns an inert poster.</param>
     /// <param name="options">Optional settings.</param>
     public TdlAutoposter(DiscordShardedClient client, string? token, TdlOptions? options = null)
         : this(new DSharpPlusHost(client.Logger, () => client.ShardClients?.Values ?? [], () => client.ShardClients.Values.MinBy(shard => shard.ShardId)!, processPerShard: false), token, options)
@@ -83,7 +83,7 @@ public sealed partial class TdlAutoposter
     private Task OnReady(DiscordClient sender, ReadyEventArgs args)
     {
         Shards.SetStatus(sender.ShardId, TdlShard.Ready);
-        _ = StartFromAsync(sender);
+        _ = StartAsync(async () => sender.CurrentApplication?.Id ?? (await sender.GetCurrentApplicationAsync().ConfigureAwait(false)).Id);
         OnShardTransition();
         return Task.CompletedTask;
     }
@@ -109,19 +109,6 @@ public sealed partial class TdlAutoposter
     {
         OnGuildsChanged();
         return Task.CompletedTask;
-    }
-
-    private async Task StartFromAsync(DiscordClient shard)
-    {
-        try
-        {
-            var botId = BotId ?? shard.CurrentApplication?.Id ?? (await shard.GetCurrentApplicationAsync().ConfigureAwait(false)).Id;
-            Start(botId);
-        }
-        catch (Exception exception)
-        {
-            WarnOnce("bot-id", $"Could not read the application id ({exception.Message}). Set TdlOptions.BotId.");
-        }
     }
 }
 

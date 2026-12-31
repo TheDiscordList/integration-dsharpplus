@@ -47,8 +47,8 @@ Surrounding whitespace and a pasted `Bearer ` prefix are stripped.
 **Call `AddTheDiscordList` before `ConnectAsync()` / `StartAsync()`.** DSharpPlus
 exposes no connection state, so the first `Ready` is what starts the publishers
 and every shard's status is tracked from its gateway events. With a missing
-token it warns once and returns an inert poster — a forgotten environment
-variable never takes down a deploy.
+token, or one with whitespace or non-ASCII characters inside, it warns once and
+returns an inert poster — a bad environment variable never takes down a deploy.
 
 ## Sharding
 
@@ -83,7 +83,8 @@ var poster = client.AddTheDiscordList(token, new TdlOptions
 > API hard-deletes every cluster row whose id is `>= cluster_count` in the
 > request, so one process guessing `1` would erase all of its siblings and
 > their monitoring history. The heartbeat publisher raises `Disabled` with
-> reason `cluster-count-unknown` and logs `TdlOptions.Cluster` as the fix.
+> reason `cluster-count-unknown` and logs `TdlOptions.Cluster` as the fix. A
+> `Cluster` whose id is not between 0 and its count minus 1 gets the same answer.
 > Losing a status page beats losing data.
 
 ## Options
@@ -106,8 +107,9 @@ var poster = client.AddTheDiscordList(token, new TdlOptions
 
 `MinGap` is a hard floor between two stats requests, and it cannot go below 60
 seconds. A join storm, a mass reconnect and a manual `PostStatsAsync()` all route
-through it, so the ceiling is structurally one request per minute. An unchanged
-count is not re-sent until 30 minutes have passed.
+through it, so the ceiling is structurally one request per minute. `Interval`
+never runs faster than `MinGap`. An unchanged count is not re-sent until 30
+minutes have passed.
 
 `Commands.PostEmpty` is `false` because posting an empty array **clears** the
 command list on your listing. Turn it on only if that is what you mean.
@@ -200,6 +202,8 @@ against an empty key, so a missing environment variable fails closed.
 | `server.joined` | servers only | `TdlServerJoined` |
 | `bot.added` | bots | `TdlBotAdded` |
 | `bot.stats_reported` | bots | `TdlBotStatsReported` |
+| `post.published` | servers, bots | `TdlPostPublished` |
+| `bot.incident_opened`, `bot.incident_updated`, `bot.incident_resolved` | bots | `TdlBotIncident` |
 | `webhook.ping` | both | `TdlWebhookPing` |
 
 The names are constants on `TdlWebhookEvents`. Every envelope carries `Id`,
@@ -235,9 +239,9 @@ enqueue time, not send time; never use it for freshness.
   suspends and re-probes every 30 minutes rather than disabling: the plan is
   checked per request, so a bot can gain it mid-run.
 - **Stats and commands share a rate limit** of 60 requests a minute per bot. A
-  `429` on either suspends both, honouring `Retry-After` and `X-RateLimit-Reset`
-  (60 seconds without either, never more than an hour). Heartbeats have a limiter
-  of their own, so they neither start nor honour that suspension: a stale number
+  `429` on either suspends both for `Retry-After`, or until `X-RateLimit-Reset`
+  without one (60 seconds without either, never more than an hour). Heartbeats
+  have a limiter of their own, so they neither start nor honour that suspension: a stale number
   beats a false "down" on your status page.
 - **`404` never means "bad token".** It means the id is unknown or belongs to a
   server listing; that publisher disables itself. A `401` is the bad-token
